@@ -24,6 +24,19 @@ internal static class Program
         if (System.Drawing.SystemFonts.MessageBoxFont is { } font)
             System.Windows.Forms.Application.SetDefaultFont(font);
 
+        // Unexpected errors: write them to error-log.txt and say where it is, instead of WinForms'
+        // own crash box. Files are only ever renamed by an explicit Commit, so carrying on is safe.
+        System.Windows.Forms.Application.SetUnhandledExceptionMode(System.Windows.Forms.UnhandledExceptionMode.CatchException);
+        System.Windows.Forms.Application.ThreadException += (_, e) =>
+        {
+            ErrorLog.Write(e.Exception);
+            System.Windows.Forms.MessageBox.Show(
+                $"Something went wrong: {e.Exception.Message}\n\nThe details are saved in {ErrorLog.FilePath}. " +
+                "Please send that file to whoever gave you FileTagger.",
+                "FileTagger", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => ErrorLog.Write(e.ExceptionObject);
+
         var app = new Application(new Eto.WinForms.Platform());
         app.Run(new MainForm(new WindowsServices(), args));
     }

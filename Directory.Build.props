@@ -1,0 +1,10 @@
+<!-- FileTagger: settings shared by every project in this repository. -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<Project>
+  <PropertyGroup>
+    <!-- The release version: bump this, then build and publish (see README, "Build"). -->
+    <Version>0.3.0</Version>
+    <Product>FileTagger</Product>
+    <Copyright>Copyright (C) 2026 Craig. GPL-3.0-or-later.</Copyright>
+  </PropertyGroup>
+</Project>

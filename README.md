@@ -28,7 +28,7 @@ Download the build for your system from the [Releases page](https://github.com/s
 | System | Download | Notes |
 |---|---|---|
 | Windows 10/11 | `FileTagger.exe` | Not code-signed yet: SmartScreen → **More info** → **Run anyway** |
-| macOS (Apple Silicon / Intel) | `FileTagger-mac-arm64.zip` / `FileTagger-mac-x64.zip` | Not signed yet: right-click the app → **Open** the first time |
+| macOS | Not in test releases yet | Mac builds need signing and notarisation first. They can be built from source meanwhile. |
 | Linux (x64) | `FileTagger` | Needs GTK 3 (on almost every desktop). `chmod +x FileTagger` |
 
 Run it, open **Settings** and paste the two list addresses. To try it with the sample lists:

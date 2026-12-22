@@ -370,7 +370,7 @@ public sealed class MainForm : Dialog
         else if (staged && !full.IsValid)
             hint = string.Join(" · ", full.Problems);
         else if (commandBox.Text.Length == 0)
-            hint = "Type tags to add, -tag to remove, a job number, @date or -@date. Tab completes. Hover for help.";
+            hint = "Type tags to add, -tag to remove, a job number, @date or -@date. Tab completes. Press ? for help.";
         else if (staged && canCommit)
             hint = $"Enter: commit, renaming {Count(changing, "file")}.";
         else if (staged)

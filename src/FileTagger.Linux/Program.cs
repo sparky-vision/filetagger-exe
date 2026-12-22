@@ -22,6 +22,7 @@ internal static class Program
         GLib.ExceptionManager.UnhandledException += e =>
         {
             Console.Error.WriteLine("FileTagger: error in a GTK event, continuing:\n" + e.ExceptionObject);
+            ErrorLog.Write(e.ExceptionObject);
             e.ExitApplication = false;
         };
 

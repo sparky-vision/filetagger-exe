@@ -39,7 +39,9 @@ internal sealed class NativeFileListView : IFileListView
 
         list.ItemChecked += (_, e) =>
         {
-            if (suppress > 0 || e.Item.Tag is not FileRow row) return;
+            // Windows also reports each tick box when it first creates the list (and while rows are
+            // still being built), so only a real change counts as the user ticking or unticking.
+            if (suppress > 0 || e.Item.Tag is not FileRow row || row.Include == e.Item.Checked) return;
             row.Include = e.Item.Checked;
             IncludeChanged?.Invoke(this, EventArgs.Empty);
         };
@@ -77,7 +79,8 @@ internal sealed class NativeFileListView : IFileListView
         list.BeginUpdate();
         foreach (Swf.ListViewItem item in list.Items)
         {
-            var r = (FileRow)item.Tag!;
+            // Skip a row that isn't fully built yet; SetRows fills it in.
+            if (item.Tag is not FileRow r || item.SubItems.Count < 2) continue;
             item.SubItems[0].Text = r.Original;
             item.SubItems[1].Text = r.Renamed;
         }
