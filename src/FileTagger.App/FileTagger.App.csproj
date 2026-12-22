@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The window and dialogs, written once against Eto.Forms. Each platform project supplies the backend. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FileTagger</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eto.Forms" Version="2.13.0" />
+    <ProjectReference Include="..\FileTagger.Core\FileTagger.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>FileTagger</AssemblyName>
+    <RootNamespace>FileTagger.Mac</RootNamespace>
+    <!-- Intel and Apple Silicon Macs. -->
+    <RuntimeIdentifiers>osx-x64;osx-arm64</RuntimeIdentifiers>
+    <!-- The bundle is FileTagger.app (Eto would otherwise use the project name). -->
+    <MacBundleName>FileTagger</MacBundleName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eto.Platform.Mac64" Version="2.13.0" />
+    <ProjectReference Include="..\FileTagger.App\FileTagger.App.csproj" />
+  </ItemGroup>
+
+</Project>

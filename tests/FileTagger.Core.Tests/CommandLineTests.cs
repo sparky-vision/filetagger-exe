@@ -1,3 +1,8 @@
+// FileTagger: add and remove tags in file names.
+// Copyright (C) 2026 Craig
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Additional permission under GPLv3 section 7: see LICENSE-EXCEPTION.
+
 using FileTagger.Core;
 
 namespace FileTagger.Core.Tests;
@@ -6,7 +11,7 @@ public class CommandLineTests
 {
     private static readonly Vocabulary Vocab = new(
         tags: ["render", "final", "film", "draft", "stage"],
-        jobs: ["24-117", "24-200"]);
+        jobs: ["900636", "900641"]);
 
     [Fact]
     public void BareWordAdds_DashRemoves()
@@ -20,16 +25,16 @@ public class CommandLineTests
     [Fact]
     public void JobAndDateWords()
     {
-        var r = CommandLine.Parse("24-117 @date", Vocab);
+        var r = CommandLine.Parse("900636 @date", Vocab);
         Assert.Equal(ChangeOp.Set, r.Edit.Job);
-        Assert.Equal("24-117", r.Edit.JobNumber);
+        Assert.Equal("900636", r.Edit.JobNumber);
         Assert.Equal(ChangeOp.Set, r.Edit.Date);
 
         r = CommandLine.Parse("-@job -@date", Vocab);
         Assert.Equal(ChangeOp.Remove, r.Edit.Job);
         Assert.Equal(ChangeOp.Remove, r.Edit.Date);
 
-        Assert.Equal(ChangeOp.Remove, CommandLine.Parse("-24-117", Vocab).Edit.Job);
+        Assert.Equal(ChangeOp.Remove, CommandLine.Parse("-900636", Vocab).Edit.Job);
     }
 
     [Fact]
@@ -43,7 +48,7 @@ public class CommandLineTests
     [Fact]
     public void Problems_AreReported()
     {
-        var r = CommandLine.Parse("rendr @dat 24-117 24-200", Vocab);
+        var r = CommandLine.Parse("rendr @dat 900636 900641", Vocab);
         Assert.False(r.IsValid);
         Assert.Contains(r.Problems, p => p.Contains("rendr"));
         Assert.Contains(r.Problems, p => p.Contains("@dat"));
@@ -86,8 +91,8 @@ public class CommandLineTests
     [Fact]
     public void SetJobAndDate_ReplaceOldWords()
     {
-        Assert.Equal("render 24-200 ", CommandLine.SetJob("24-117 render", ChangeOp.Set, "24-200", Vocab));
-        Assert.Equal("render -@job ", CommandLine.SetJob("render -24-117", ChangeOp.Remove, null, Vocab));
+        Assert.Equal("render 900641 ", CommandLine.SetJob("900636 render", ChangeOp.Set, "900641", Vocab));
+        Assert.Equal("render -@job ", CommandLine.SetJob("render -900636", ChangeOp.Remove, null, Vocab));
         Assert.Equal("render ", CommandLine.SetDate("@date render", ChangeOp.None));
         Assert.Equal("render -@date ", CommandLine.SetDate("render @date", ChangeOp.Remove));
     }
@@ -96,7 +101,7 @@ public class CommandLineTests
     public void Complete_TagsJobsAndCommands()
     {
         Assert.Equal(["final", "film"], CommandLine.Complete("f", Vocab, []));
-        Assert.Equal(["24-117", "24-200"], CommandLine.Complete("24", Vocab, []));
+        Assert.Equal(["900636", "900641"], CommandLine.Complete("9006", Vocab, []));
         Assert.Equal(["@date"], CommandLine.Complete("@", Vocab, []));
         Assert.Equal(["-@date", "-@job"], CommandLine.Complete("-@", Vocab, []));
         // Tags on the files come first after '-', including non-approved ones.
@@ -110,6 +115,6 @@ public class CommandLineTests
     {
         Assert.Equal("fi", CommandLine.CommonPrefix(["final", "film"]));
         Assert.Equal("fin", CommandLine.CommonPrefix(["final", "finish"]));
-        Assert.Equal("24-", CommandLine.CommonPrefix(["24-117", "24-200"]));
+        Assert.Equal("9006", CommandLine.CommonPrefix(["900636", "900641"]));
     }
 }

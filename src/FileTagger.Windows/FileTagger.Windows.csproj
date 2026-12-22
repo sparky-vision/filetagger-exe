@@ -4,30 +4,30 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <!-- Lets the Windows app build on Linux/macOS. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>FileTagger</AssemblyName>
-    <RootNamespace>FileTagger</RootNamespace>
-    <Version>0.2.1</Version>
-    <Product>FileTagger</Product>
-    <Company>Media Loft</Company>
+    <RootNamespace>FileTagger.Windows</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Used by ApplicationConfiguration.Initialize(). -->
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
-    <!-- LibraryImport string marshalling -->
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Use Windows' own locale data (NLS) rather than ICU: matches Explorer, and runs under Wine. -->
+    <!-- Windows' own locale data (NLS) rather than ICU: matches Explorer, and runs under Wine. -->
     <RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\FileTagger.Core\FileTagger.Core.csproj" />
+    <!-- WinForms names (Control, TextBox, Keys…) clash with Eto's; WinForms is referred to as Swf where needed. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eto.Platform.Windows" Version="2.13.0" />
+    <ProjectReference Include="..\FileTagger.App\FileTagger.App.csproj" />
   </ItemGroup>
 
 </Project>

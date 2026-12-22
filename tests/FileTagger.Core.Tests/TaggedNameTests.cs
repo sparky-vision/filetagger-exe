@@ -1,3 +1,8 @@
+// FileTagger: add and remove tags in file names.
+// Copyright (C) 2026 Craig
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Additional permission under GPLv3 section 7: see LICENSE-EXCEPTION.
+
 using FileTagger.Core;
 
 namespace FileTagger.Core.Tests;
@@ -6,7 +11,7 @@ public class TaggedNameTests
 {
     private static readonly Vocabulary Vocab = new(
         tags: ["render", "atl", "final", "load_in"],
-        jobs: ["24-117", "24-200"]);
+        jobs: ["900636", "900641"]);
 
     private static readonly DateTime Now = new(2026, 12, 22, 14, 30, 0);
     private static readonly DateTime Earlier = new(2026, 11, 3, 9, 15, 0);
@@ -32,10 +37,10 @@ public class TaggedNameTests
     [Fact]
     public void Parse_FullFormat()
     {
-        var n = TaggedName.Parse("Walkthrough -- 2026-11-03 24-117 render atl.mp4", Vocab);
+        var n = TaggedName.Parse("Walkthrough -- 2026-11-03 900636 render atl.mp4", Vocab);
         Assert.Equal("Walkthrough", n.Stem);
         Assert.Equal("2026-11-03", n.Date);
-        Assert.Equal("24-117", n.Job);
+        Assert.Equal("900636", n.Job);
         Assert.Equal(["render", "atl"], n.Others.Select(t => t.Text));
         Assert.Empty(n.Flagged);
     }
@@ -50,13 +55,13 @@ public class TaggedNameTests
     [Fact]
     public void Parse_FlagsNonApprovedAndExtras()
     {
-        var n = TaggedName.Parse("a -- render Render 2026-01-01 2026-02-02 24-117 24-200 bogus.txt", Vocab);
+        var n = TaggedName.Parse("a -- render Render 2026-01-01 2026-02-02 900636 900641 bogus.txt", Vocab);
         Assert.Equal("2026-01-01", n.Date);
-        Assert.Equal("24-117", n.Job);
+        Assert.Equal("900636", n.Job);
         var flags = n.Flagged.Select(t => (t.Text, t.Flag)).ToList();
         Assert.Equal(
             [("Render", TaggedName.FlagNotApproved), ("2026-02-02", TaggedName.FlagExtraDate),
-             ("24-200", TaggedName.FlagExtraJob), ("bogus", TaggedName.FlagNotApproved)],
+             ("900641", TaggedName.FlagExtraJob), ("bogus", TaggedName.FlagNotApproved)],
             flags);
     }
 
@@ -106,22 +111,22 @@ public class TaggedNameTests
     public void Add_NothingNew_ReturnsOriginalUntouched()
     {
         // Even though the existing order isn't normalized, a no-op edit must not rename.
-        const string name = "a -- render 24-117.mp4";
+        const string name = "a -- render 900636.mp4";
         Assert.Equal(name, Apply(name, Add("render")));
     }
 
     [Fact]
     public void Add_Job_GoesAfterDateBeforeTags()
     {
-        var edit = new TagEdit([], [], Job: ChangeOp.Set, JobNumber: "24-117");
-        Assert.Equal("a -- 2026-01-01 24-117 render.mp4", Apply("a -- 2026-01-01 render.mp4", edit));
+        var edit = new TagEdit([], [], Job: ChangeOp.Set, JobNumber: "900636");
+        Assert.Equal("a -- 2026-01-01 900636 render.mp4", Apply("a -- 2026-01-01 render.mp4", edit));
     }
 
     [Fact]
     public void Add_Job_ReplacesExistingJob()
     {
-        var edit = new TagEdit([], [], ChangeOp.Set, "24-200");
-        Assert.Equal("a -- 24-200 render.mp4", Apply("a -- 24-117 render.mp4", edit));
+        var edit = new TagEdit([], [], ChangeOp.Set, "900641");
+        Assert.Equal("a -- 900641 render.mp4", Apply("a -- 900636 render.mp4", edit));
     }
 
     [Fact]
@@ -142,14 +147,14 @@ public class TaggedNameTests
     public void Add_Date_UpdatesExistingDate()
     {
         var edit = new TagEdit([], [], Date: ChangeOp.Set);
-        Assert.Equal("a -- 2026-11-03 24-117 x.mp4", Apply("a -- 2025-01-01 24-117 x.mp4", edit, Earlier));
+        Assert.Equal("a -- 2026-11-03 900636 x.mp4", Apply("a -- 2025-01-01 900636 x.mp4", edit, Earlier));
     }
 
     [Fact]
     public void Add_Everything_OrderIsDateJobTags()
     {
-        var edit = new TagEdit(["final"], [], ChangeOp.Set, "24-117", ChangeOp.Set);
-        Assert.Equal("a -- 2026-11-03 24-117 render final.mp4", Apply("a -- render.mp4", edit));
+        var edit = new TagEdit(["final"], [], ChangeOp.Set, "900636", ChangeOp.Set);
+        Assert.Equal("a -- 2026-11-03 900636 render final.mp4", Apply("a -- render.mp4", edit));
     }
 
     [Fact]
@@ -163,7 +168,7 @@ public class TaggedNameTests
     [Fact]
     public void Remove_Tags()
     {
-        Assert.Equal("a -- 24-117 final.mp4", Apply("a -- 24-117 render final.mp4", Remove("render")));
+        Assert.Equal("a -- 900636 final.mp4", Apply("a -- 900636 render final.mp4", Remove("render")));
     }
 
     [Fact]
@@ -181,21 +186,21 @@ public class TaggedNameTests
     [Fact]
     public void Remove_TagsLeavesDateAndJobAlone()
     {
-        Assert.Equal("a -- 2026-01-01 24-117.mp4", Apply("a -- 2026-01-01 24-117 render.mp4", Remove("render")));
+        Assert.Equal("a -- 2026-01-01 900636.mp4", Apply("a -- 2026-01-01 900636 render.mp4", Remove("render")));
     }
 
     [Fact]
     public void Remove_DateOnlyWhenAsked()
     {
         var edit = new TagEdit([], [], Date: ChangeOp.Remove);
-        Assert.Equal("a -- 24-117 render.mp4", Apply("a -- 2026-01-01 24-117 render.mp4", edit));
+        Assert.Equal("a -- 900636 render.mp4", Apply("a -- 2026-01-01 900636 render.mp4", edit));
     }
 
     [Fact]
     public void Remove_Job()
     {
         var edit = new TagEdit([], [], Job: ChangeOp.Remove);
-        Assert.Equal("a -- 2026-01-01 render.mp4", Apply("a -- 2026-01-01 24-117 render.mp4", edit));
+        Assert.Equal("a -- 2026-01-01 render.mp4", Apply("a -- 2026-01-01 900636 render.mp4", edit));
     }
 
     [Fact]

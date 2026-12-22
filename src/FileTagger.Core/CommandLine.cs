@@ -1,3 +1,8 @@
+// FileTagger: add and remove tags in file names.
+// Copyright (C) 2026 Craig
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Additional permission under GPLv3 section 7: see LICENSE-EXCEPTION.
+
 using System.Text.RegularExpressions;
 
 namespace FileTagger.Core;
@@ -11,8 +16,8 @@ public sealed record CommandResult(TagEdit Edit, IReadOnlyList<string> Problems)
 /// The power-user line. Words separated by spaces:
 ///   render     add the tag (skipped on files that already have it)
 ///   -render    remove the tag
-///   24-117     set the job number (any word on the job list)
-///   -@job      remove the job number (so does -24-117)
+///   900636     set the job number (any word on the job list)
+///   -@job      remove the job number (so does -900636)
 ///   @date      add or update the date
 ///   -@date     remove the date
 /// If a word appears twice, the later one wins.

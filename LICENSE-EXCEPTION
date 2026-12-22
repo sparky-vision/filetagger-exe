@@ -1,0 +1,28 @@
+FileTagger
+Copyright (C) 2026 Craig
+
+FileTagger is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. See the LICENSE file for the full text.
+
+FileTagger is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
+the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
+Public License for more details.
+
+
+Additional permission under GNU GPL version 3 section 7
+
+If you modify this Program, or any covered work, by linking or combining it with the Windows API
+Code Pack (or a modified version of that library), containing parts covered by the terms of the
+Microsoft Software License Terms for the Windows API Code Pack, the licensors of this Program grant
+you additional permission to convey the resulting work.
+
+
+Why this permission exists (explanation only; not part of the license terms)
+
+The Windows build of FileTagger uses Eto.Forms (BSD-3-Clause) for its window. On Windows, Eto.Forms
+depends on Microsoft's Windows API Code Pack (NuGet packages Microsoft-WindowsAPICodePack-Core and
+Microsoft-WindowsAPICodePack-Shell), which is distributed under Microsoft's own license terms rather
+than an open-source license. This permission allows the Windows build to include that library. It
+does not change the license of FileTagger's own code, which remains GPL-3.0-or-later, and the Code
+Pack remains under Microsoft's terms. All of FileTagger's source code is in this repository.
