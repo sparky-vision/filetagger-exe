@@ -22,7 +22,7 @@ Venue walkthrough -- 2026-11-03 24-117 render final.mp4
 
 ## Install
 
-1. Download `FileTagger.exe` from the [latest release](../../releases/latest).
+1. Download `FileTagger.exe` from the [Releases page](https://github.com/sparky-vision/filetagger-exe/releases) (under **Assets**).
    It's a single file, and nothing else needs installing.
 2. Put it somewhere permanent, e.g. `%LOCALAPPDATA%\Programs\FileTagger\`.
 3. Run it. It isn't code-signed yet, so Windows SmartScreen may warn you:
