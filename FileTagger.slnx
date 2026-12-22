@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FileTagger.Core/FileTagger.Core.csproj" />
+    <Project Path="src/FileTagger/FileTagger.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FileTagger.Core.Tests/FileTagger.Core.Tests.csproj" />
+  </Folder>
+</Solution>

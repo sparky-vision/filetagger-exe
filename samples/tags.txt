@@ -1,0 +1,12 @@
+# Sample approved tags, one per line
+render
+final
+draft
+load_in
+floor_plan
+stage
+lighting
+audio
+video
+photo
+client_approved
