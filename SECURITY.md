@@ -32,12 +32,18 @@ The tag and job lists come from the internet, so FileTagger assumes they could b
 A list is only ever used as text: it's never run, never interpreted as code, and never shown
 as a web page. It's displayed only in the platform's standard controls. On top of that:
 
+- **Plain CSV, read strictly.** The lists are read as comma-separated text by FileTagger's own short
+  reader (`src/FileTagger.Core/Csv.cs`). Nothing in a cell is evaluated: no formulas, no macros, no
+  type conversion. A cell that looks like a spreadsheet formula is just text, and fails the rules below.
 - **HTTPS only.** Plain `http://` addresses are refused, so a list can't be swapped in transit, for
   example on public Wi-Fi. .NET also refuses to follow a redirect from HTTPS to HTTP.
 - **Allow-list of characters, not a block-list.** Every entry must match exactly:
   - Tags: lowercase `a–z`, digits `0–9` and `_`, at most 40 characters. (A tag can't be exactly six
     digits, because that would look like a job number. Six-letter words like `motion` are fine.)
   - Job numbers: exactly six digits `0–9`.
+  - Categories and show names: letters, digits, spaces and common punctuation (`& ' " . , ( ) / # + : ! ? -`),
+    starting with a letter or digit, at most 30 / 80 characters. These are only ever displayed, never
+    written into a file name, but control, invisible and text-direction characters are still refused.
 
   This shuts out path separators (so a tag can never move a file to another folder), characters
   Windows forbids in file names, look-alike letters from other alphabets (e.g. a Cyrillic `е` posing

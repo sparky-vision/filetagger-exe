@@ -32,8 +32,8 @@ Download the build for your system from the [Releases page](https://github.com/s
 | Linux (x64) | `FileTagger` | Needs GTK 3 (on almost every desktop). `chmod +x FileTagger` |
 
 Run it, open **Settings** and paste the two list addresses. To try it with the sample lists:
-- Tags: `https://raw.githubusercontent.com/sparky-vision/filetagger-exe/main/samples/tags.txt`
-- Job numbers: `https://raw.githubusercontent.com/sparky-vision/filetagger-exe/main/samples/jobs.txt`
+- Tags: `https://raw.githubusercontent.com/sparky-vision/filetagger-exe/main/samples/tags.csv`
+- Job numbers: `https://raw.githubusercontent.com/sparky-vision/filetagger-exe/main/samples/jobs.csv`
 
 Nothing needs admin rights. File-manager integration (right-click → **Edit tags…** in Explorer,
 Finder and Dolphin) is coming. For now, add files with **Add files…**, by dragging them onto the
@@ -52,6 +52,7 @@ Open FileTagger with the files you want to tag (see above).
   | `render` | add the tag (files that already have it are left alone) |
   | `-render` | remove the tag |
   | `900636` | set the job number |
+  | `spring` then **Tab** | look up a show by name and fill in its job number |
   | `-@job` | remove the job number |
   | `@date` | add or update the date |
   | `-@date` | remove the date |
@@ -65,14 +66,37 @@ Open FileTagger with the files you want to tag (see above).
 
 ## The lists
 
-Each list is a plain text file at a public `https://` address, with one entry per line. Blank lines
-and lines starting with `#` are ignored. The tool keeps the last good downloaded copy, so it still
-works offline.
+Each list is a CSV file at a public `https://` address, so it can be kept in a spreadsheet and
+saved or published as CSV. The first row names the columns; other columns are ignored, and blank
+rows and rows starting with `#` are skipped. The tool keeps the last good downloaded copy, so it
+still works offline.
+
+**Tags list**: columns `tag` and, optionally, `category`. Tags appear grouped under their
+category, in the order the categories first appear in the list; tags without one go under "Other".
+
+```csv
+tag,category
+load_in,ops
+render,graphics
+client_approved,client status
+```
+
+**Job numbers list**: columns `job` and, optionally, `name` (the show name). The job box shows
+both, and typing part of a show name in the command line and pressing **Tab** fills in its job number.
+
+```csv
+job,name
+900636,Spring Gala
+900641,"Smith, Jones & Co. Launch"
+```
 
 - **Tags:** lowercase `a–z`, `0–9` and `_` only, up to 40 characters, up to 200 tags.
 - **Job numbers:** exactly six digits, e.g. `900636`.
+- **Categories and show names** are only displayed, never put into file names: letters, digits,
+  spaces and common punctuation, up to 30 characters (categories) or 80 (show names).
 
-Entries that break these rules are ignored (the tool lists them in a tooltip). See
+Entries that break these rules are ignored (the tool lists them in a tooltip). A category or show
+name that breaks them is dropped, but its tag or job number is kept. See
 [SECURITY.md](SECURITY.md) for why, and for exactly what FileTagger does and doesn't touch on a computer.
 
 ## Build

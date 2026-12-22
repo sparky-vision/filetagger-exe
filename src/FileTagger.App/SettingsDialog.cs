@@ -47,7 +47,8 @@ public sealed class SettingsDialog : Dialog<bool>
                 new TableRow(new Label { Text = "&Job numbers list address:", VerticalAlignment = VerticalAlignment.Center }, jobsUrl),
                 new TableRow(new TableCell(null, scaleWidth: false), new Label
                 {
-                    Text = "Each list is a plain text file at a public https:// address, one entry per line.\n" +
+                    Text = "Each list is a CSV file (e.g. saved from a spreadsheet) at a public https:// address.\n" +
+                           "Tags list columns: tag, category. Job numbers list columns: job, name (the show name).\n" +
                            "Tags: a–z, 0–9 and _ only. Job numbers: exactly six digits.",
                     Wrap = WrapMode.Word,
                 }),

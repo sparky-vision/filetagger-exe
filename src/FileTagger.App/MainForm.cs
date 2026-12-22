@@ -57,17 +57,27 @@ public sealed class MainForm : Dialog
     private static readonly string[] DateItems = ["Leave as is", "Add or update (from last modified)", "Remove"];
 
     /// <summary>Shown as a tooltip on the command line and its hint.</summary>
-    private const string SyntaxHelp =
-        "Type what you want to change, separated by spaces:\n\n" +
-        "  render      add the tag (files that already have it are left alone)\n" +
-        "  -render     remove the tag\n" +
-        "  900636      set the job number\n" +
-        "  -@job       remove the job number\n" +
-        "  @date       add or update the date (from the file's last-modified time)\n" +
-        "  -@date      remove the date\n\n" +
-        "Tab completes a word; press it again to cycle through matches.\n" +
-        "Enter shows the preview, then Enter again commits.\n" +
-        "Up/Down: earlier commands.   Esc: clear the line.";
+    /// <summary>The help shown by the "?" button and F1. List status is added below it.</summary>
+    private const string HelpText =
+        "COMMAND LINE\n" +
+        "Type what you want to change, separated by spaces:\n" +
+        "   render  –  add the tag (files that already have it are left alone)\n" +
+        "   -render  –  remove the tag\n" +
+        "   900636  –  set the job number\n" +
+        "   -@job  –  remove the job number\n" +
+        "   @date  –  add or update the date (from the file's last-modified time)\n" +
+        "   -@date  –  remove the date\n" +
+        "Tab completes a word; press it again to cycle through matches. Typing part of a show " +
+        "name and pressing Tab fills in its job number. Up/Down: earlier commands. Esc: clear the line.\n\n" +
+        "PREVIEW, THEN COMMIT\n" +
+        "Enter (or Preview) shows every new name in the Renamed column. Once previewed, Commit " +
+        "becomes the active button and Enter renames the files. Undo puts the last commit back.\n\n" +
+        "TAG BUTTONS\n" +
+        "Click a tag to add it to every file; click again to remove it from every file; once more to " +
+        "leave it as is. \"+ tag\" will be added, \"− tag\" will be removed, and \"tag (1/3)\" means " +
+        "1 of 3 files has it now. Arrow keys move between tags; Space clicks.\n\n" +
+        "FILES\n" +
+        "Untick a file to leave it out. Add files with Add files… or by dragging them onto the list.";
 
     private readonly AppSettings settings;
     private readonly PlatformServices platform;
@@ -105,7 +115,9 @@ public sealed class MainForm : Dialog
     /// <summary>The row breaks last used, so the rows are only rebuilt when they would change.</summary>
     private string tagRowsSignature = "";
     private readonly List<ToggleButton> tagButtons = [];
-    private readonly Label flaggedHeading = new() { Text = "Not approved, found on these files:" };
+    private readonly Label flaggedHeading = new() { Text = "Not approved, found on these files:", Font = SystemFonts.Bold() };
+    /// <summary>One heading per tag category, made when first needed.</summary>
+    private readonly Dictionary<string, Label> categoryHeadings = [];
     private readonly ComboBox jobCombo = new() { AutoComplete = true };
     private readonly DropDown dateDrop = new();
     private readonly Button previewButton = new() { Text = "&Preview" };
@@ -120,6 +132,10 @@ public sealed class MainForm : Dialog
     private readonly Label lastOpLabel = new() { Text = "None yet.", Wrap = WrapMode.Word };
     private readonly Button undoButton = new() { Text = "&Undo", Enabled = false };
     private readonly Button closeButton = new() { Text = "Close" };
+    /// <summary>Opens the help. Not a Tab stop, so Tab goes straight from the command line to the tags; F1 also opens it.</summary>
+    private readonly Button helpButton = new() { Text = "?", TabStop = false, MinimumSize = Size.Empty };
+    /// <summary>Where each list came from and what was ignored, for the help box.</summary>
+    private string listDetails = "";
 
     public MainForm(PlatformServices platform, IReadOnlyList<string> initialPaths)
     {
@@ -151,16 +167,10 @@ public sealed class MainForm : Dialog
 
         // The command line uses the platform's monospace font, a little larger than normal text.
         commandBox.Font = Fonts.Monospace(SystemFonts.Default().Size + 2);
-        commandBox.ToolTip = SyntaxHelp;
-        hintLabel.ToolTip = SyntaxHelp;
         tagScroll.Content = tagRows;
-        tagScroll.ToolTip =
-            "Click a tag to add it to all files; click again to remove it from all; once more to leave it as is.\n" +
-            "Arrow keys move between tags, Space clicks.";
 
         dateDrop.Items.AddRange(DateItems.Select(t => new ListItem { Text = t }));
         dateDrop.SelectedIndex = 0;
-        undoButton.ToolTip = "Put back the names from the last Commit.";
 
         // Enter = default button (Preview, then Commit once previewed); Esc = Close. Both native.
         DefaultButton = previewButton;
@@ -174,7 +184,8 @@ public sealed class MainForm : Dialog
             {
                 new TableRow(
                     new Label { Text = ">", Font = commandBox.Font, VerticalAlignment = VerticalAlignment.Center },
-                    new TableCell(commandBox, scaleWidth: true)),
+                    new TableCell(commandBox, scaleWidth: true),
+                    helpButton),
                 // An empty cell under the ">" (a bare null would stretch and push the box to the right).
                 new TableRow(new TableCell(null, scaleWidth: false), hintLabel),
             },
@@ -283,6 +294,9 @@ public sealed class MainForm : Dialog
         refreshButton.Click += async (_, _) => await RefreshListsAsync();
         settingsButton.Click += async (_, _) => await ShowSettingsAsync();
         undoButton.Click += (_, _) => UndoLast();
+        helpButton.Click += (_, _) => ShowHelp();
+        // F1 is the usual help key. PreviewKeyDown sees it whichever control has focus.
+        PreviewKeyDown += (_, e) => { if (e.Key == Keys.F1 && e.Modifiers == Keys.None) ShowHelp(); };
         closeButton.Click += (_, _) => Close();
 
         tagScroll.SizeChanged += (_, _) => LayoutTagButtons();
@@ -334,16 +348,23 @@ public sealed class MainForm : Dialog
         bool staged = stagedLine == commandBox.Text;
         bool canCommit = full.IsValid && changing > 0;
 
-        commitButton.Enabled = canCommit;
+        // Preview first, then Commit: only the next step's button is enabled, and it gets the
+        // platform's own "main action" look, so the switch is hard to miss.
+        bool readyToCommit = staged && canCommit;
+        commitButton.Enabled = readyToCommit;
         commitButton.Text = changing > 0 ? $"&Commit {changing}" : "&Commit";
-        previewButton.Enabled = commandBox.Text.Length > 0;
+        previewButton.Enabled = commandBox.Text.Length > 0 && !staged;
 
         // Enter presses Commit only once the current line has been previewed.
-        DefaultButton = staged && canCommit ? commitButton : previewButton;
+        var next = readyToCommit ? commitButton : previewButton;
+        DefaultButton = next;
+        platform.MarkMainAction(next, readyToCommit ? previewButton : commitButton);
 
         string hint;
         if (matchesHint is not null)
             hint = matchesHint;
+        else if (TypingHint() is { } typing)
+            hint = typing;
         else if (!current.IsValid)
             hint = string.Join(" · ", current.Problems);
         else if (staged && !full.IsValid)
@@ -356,7 +377,7 @@ public sealed class MainForm : Dialog
             hint = entries.Count == 0 ? "No files yet: add some with \"Add files…\" or by dragging them in." : "Nothing would change.";
         else
             hint = changing > 0 ? $"Enter: preview ({Count(changing, "file")} would change)." : "Enter: preview.";
-        hintLabel.Text = hint;
+        hintLabel.Text = Literal(hint);
     }
 
     /// <summary>Enter, first press: check the whole line. If it's valid, the next Enter commits.</summary>
@@ -376,6 +397,10 @@ public sealed class MainForm : Dialog
         UpdateAll();
     }
 
+    /// <summary>Shows the help, followed by where the lists came from and anything they contained that was ignored.</summary>
+    private void ShowHelp() =>
+        MessageBox.Show(this, HelpText + "\n\nLISTS\n" + listDetails, "FileTagger help", MessageBoxType.Information);
+
     // ================================================================ tag buttons
 
     private List<FileEntry> Included => entries.Where(e => e.Included).ToList();
@@ -390,7 +415,7 @@ public sealed class MainForm : Dialog
         var flagged = TagsOnFiles()
             .Where(t => !vocab.IsTag(t) && !vocab.IsJob(t) && !TaggedName.IsDateToken(t))
             .ToList();
-        return ([.. vocab.Tags], flagged);
+        return ([.. vocab.TagGroups.SelectMany(g => g.Tags)], flagged);
     }
 
     /// <summary>Updates each tag button's pressed state, text and tooltip from the pending change.</summary>
@@ -417,14 +442,6 @@ public sealed class MainForm : Dialog
                 ChangeOp.Remove => "− " + tag,
                 _ when have > 0 && have < n => $"{tag} ({have}/{n})",
                 _ => tag,
-            };
-            button.ToolTip = op switch
-            {
-                ChangeOp.Set => "Will be added to every file that doesn't have it. Click to remove it from all files instead.",
-                ChangeOp.Remove => "Will be removed from all files. Click to leave it as is.",
-                _ when have == 0 => $"No files have \"{tag}\". Click to add it.",
-                _ when have == n => $"All files have \"{tag}\". Click to remove it.",
-                _ => $"{have} of {n} files have \"{tag}\". Click to add it to all.",
             };
         }
         LayoutTagButtons();
@@ -478,6 +495,7 @@ public sealed class MainForm : Dialog
     /// <summary>Takes every button and the heading out of their rows, so they can be placed again.</summary>
     private void ClearTagRows()
     {
+        // Empty every row first, so the buttons and headings are free to go into new rows.
         foreach (var row in tagRows.Items.Select(i => i.Control).OfType<StackLayout>())
             row.Items.Clear();
         tagRows.Items.Clear();
@@ -486,8 +504,9 @@ public sealed class MainForm : Dialog
 
     /// <summary>
     /// Arranges the buttons left to right in rows that fit the available width (Eto has no
-    /// wrapping panel, so this works out the row breaks itself). The not-approved tags start a new
-    /// row under their own heading. Runs again whenever the tag area changes width.
+    /// wrapping panel, so this works out the row breaks itself). Each tag category starts with its
+    /// own heading, in the order the tags list gives them; tags that aren't approved come last under
+    /// theirs. Runs again whenever the tag area changes width.
     /// </summary>
     private void LayoutTagButtons()
     {
@@ -496,50 +515,77 @@ public sealed class MainForm : Dialog
         int avail = tagScroll.Width > 0 ? tagScroll.Width - 24 : 320;
         avail = Math.Max(avail, 100);
 
-        // Work out the rows: each is a list of buttons; null marks where the heading goes.
-        var rows = new List<List<ToggleButton>?>();
+        var categoryOf = vocab.TagGroups
+            .SelectMany(g => g.Tags.Select(t => (Tag: t, g.Category)))
+            .ToDictionary(x => x.Tag, x => x.Category, StringComparer.Ordinal);
+
+        // Work out the lines: a heading (Label) or a row of buttons.
+        var lines = new List<object>();
         List<ToggleButton>? row = null;
+        string? group = null;
         int x = 0;
-        bool headingPlaced = false;
         foreach (var b in tagButtons)
         {
-            if (hasFlagged && !headingPlaced && !vocab.IsTag((string)b.Tag))
+            var tag = (string)b.Tag;
+            var heading = categoryOf.TryGetValue(tag, out var category) ? (category.Length > 0 ? Heading(category) : null) : flaggedHeading;
+            var key = heading?.Text ?? "";
+            if (key != group)
             {
-                rows.Add(null);          // the heading row
+                if (heading is not null) lines.Add(heading);
+                group = key;
                 row = null;
-                headingPlaced = true;
             }
             int w = (int)Math.Ceiling(b.GetPreferredSize().Width);
             if (row is null || (row.Count > 0 && x + w > avail))
             {
                 row = [];
-                rows.Add(row);
+                lines.Add(row);
                 x = 0;
             }
             row.Add(b);
             x += w + gap;
         }
 
-        // Rebuild only if the breaks changed, so resizing doesn't keep re-creating the rows.
-        var signature = string.Join("|", rows.Select(r => r is null ? "#" : string.Join(",", r.Select(b => b.Tag))));
+        // Rebuild only if the layout changed, so resizing doesn't keep re-creating the rows.
+        var signature = string.Join("|", lines.Select(l =>
+            l is Label h ? "#" + h.Text : string.Join(",", ((List<ToggleButton>)l).Select(b => b.Tag))));
         if (signature == tagRowsSignature) return;
 
         var focused = tagButtons.FirstOrDefault(b => b.HasFocus);
         ClearTagRows();
-        foreach (var r in rows)
+        bool first = true;
+        foreach (var line in lines)
         {
-            tagRows.Items.Add(r is null
-                ? flaggedHeading
-                : new StackLayout { Orientation = Orientation.Horizontal, Spacing = gap, Items = { } });
-            if (r is not null)
+            if (line is Label heading)
             {
-                var line = (StackLayout)tagRows.Items[^1].Control;
-                foreach (var b in r) line.Items.Add(b);
+                // A little space above every heading but the first separates the groups.
+                tagRows.Items.Add(first ? heading : new StackLayout { Padding = new Padding(0, 6, 0, 0), Items = { heading } });
             }
+            else
+            {
+                var stack = new StackLayout { Orientation = Orientation.Horizontal, Spacing = gap };
+                foreach (var b in (List<ToggleButton>)line) stack.Items.Add(b);
+                tagRows.Items.Add(stack);
+            }
+            first = false;
         }
         tagRowsSignature = signature;
         focused?.Focus();
     }
+
+    /// <summary>The heading label for a tag category (text from the tags list, shown as-is).</summary>
+    private Label Heading(string category)
+    {
+        if (!categoryHeadings.TryGetValue(category, out var label))
+            categoryHeadings[category] = label = new Label { Text = Literal(category), Font = SystemFonts.Bold() };
+        return label;
+    }
+
+    /// <summary>
+    /// Text for a Label, shown exactly as given. Labels treat "&amp;" as a keyboard-shortcut marker,
+    /// so a category like "Client &amp; Status" needs it doubled.
+    /// </summary>
+    private static string Literal(string text) => text.Replace("&", "&&");
 
     /// <summary>
     /// Clicking cycles a tag: leave as is → add to all → remove from all → leave as is,
@@ -574,7 +620,7 @@ public sealed class MainForm : Dialog
             var edit = current.Edit;
             string jobText = edit.Job switch
             {
-                ChangeOp.Set => edit.JobNumber!,
+                ChangeOp.Set => JobChoice(edit.JobNumber!),
                 ChangeOp.Remove => RemoveJobItem,
                 _ => "",
             };
@@ -601,9 +647,27 @@ public sealed class MainForm : Dialog
             SetLine(CommandLine.SetJob(commandBox.Text, ChangeOp.None, null, vocab));
         else if (text == RemoveJobItem)
             SetLine(CommandLine.SetJob(commandBox.Text, ChangeOp.Remove, null, vocab));
-        else if (vocab.IsJob(text))
-            SetLine(CommandLine.SetJob(commandBox.Text, ChangeOp.Set, text, vocab));
+        else if (JobFromBox(text) is { } job)
+            SetLine(CommandLine.SetJob(commandBox.Text, ChangeOp.Set, job, vocab));
         // Otherwise it's a partial job number: wait for a complete one.
+    }
+
+    /// <summary>
+    /// A job as listed in the job box: the show name first, so typing a name finds it
+    /// ("Spring Gala – 900636"), or just the number if the list gives no name.
+    /// </summary>
+    private string JobChoice(string job) =>
+        vocab.ShowName(job) is { Length: > 0 } name ? $"{name} – {job}" : job;
+
+    /// <summary>
+    /// The job number in the job box's text: either a bare job number, or one of the box's items.
+    /// Null while the text is anything else (e.g. still being typed).
+    /// </summary>
+    private string? JobFromBox(string text)
+    {
+        if (vocab.IsJob(text)) return text;
+        var number = text.Length > 6 ? text[^6..] : "";
+        return vocab.IsJob(number) && text == JobChoice(number) ? number : null;
     }
 
     // ================================================================ command line keys
@@ -672,7 +736,8 @@ public sealed class MainForm : Dialog
         }
 
         var (start, partial) = WordAtCaret();
-        var matches = CommandLine.Complete(partial, vocab, TagsOnFiles());
+        var (matches, byName) = Suggestions(partial);
+
         if (matches.Count == 0)
         {
             matchesHint = $"Nothing matches \"{partial}\".";
@@ -685,8 +750,10 @@ public sealed class MainForm : Dialog
             return;
         }
 
-        matchesHint = "Tab: " + string.Join("  ", matches.Take(12)) + (matches.Count > 12 ? $"  … ({matches.Count} matches)" : "");
-        var prefix = CommandLine.CommonPrefix(matches);
+        matchesHint = "Tab: " + DescribeMatches(matches, byName.Count > 0);
+
+        // Typed letters can only be extended while every match starts with them; a show name match doesn't.
+        var prefix = byName.Count == 0 ? CommandLine.CommonPrefix(matches) : "";
         if (prefix.Length > partial.Length)
         {
             ReplaceWord(start, partial.Length, prefix);
@@ -700,6 +767,46 @@ public sealed class MainForm : Dialog
         ReplaceWord(start, partial.Length, cycle[cycleIndex]);
         cycleLength = cycle[cycleIndex].Length;
         UpdateHintAndButtons();
+    }
+
+    /// <summary>
+    /// What Tab would offer for the word being typed: tags, job numbers and @words that start with
+    /// it, then job numbers whose show name matches it ("polaris" → 100943).
+    /// </summary>
+    private (List<string> Matches, List<string> ByName) Suggestions(string partial)
+    {
+        var matches = CommandLine.Complete(partial, vocab, TagsOnFiles()).ToList();
+        var byName = partial.StartsWith('-') || partial.StartsWith('@')
+            ? []
+            : vocab.FindJobsByName(partial).Where(j => !matches.Contains(j)).ToList();
+        matches.AddRange(byName);
+        return (matches, byName);
+    }
+
+    /// <summary>A list of matches for the hint line; job numbers carry their show names.</summary>
+    private string DescribeMatches(IReadOnlyList<string> matches, bool hasNames)
+    {
+        string Show(string m) => vocab.IsJob(m) && vocab.ShowName(m) is { Length: > 0 } name ? $"{m} ({name})" : m;
+        int shown = hasNames ? 6 : 12;
+        return string.Join("   ", matches.Take(shown).Select(Show))
+            + (matches.Count > shown ? $"   … ({matches.Count} matches)" : "");
+    }
+
+    /// <summary>
+    /// While a word is being typed, the hint line shows what Tab would do with it, so a show name
+    /// visibly "finds" its job number before Tab is pressed. Null when there's nothing to suggest.
+    /// </summary>
+    private string? TypingHint()
+    {
+        if (!commandBox.HasFocus) return null;
+        var (_, partial) = WordAtCaret();
+        if (partial.Length < 2) return null;
+        var (matches, byName) = Suggestions(partial);
+        matches.Remove(partial);   // already complete: nothing to suggest
+        if (matches.Count == 0) return null;
+        return matches.Count == 1
+            ? $"Tab → {DescribeMatches(matches, byName.Count > 0)}"
+            : $"Tab: {DescribeMatches(matches, byName.Count > 0)}";
     }
 
     private void ReplaceWord(int start, int length, string replacement)
@@ -871,24 +978,26 @@ public sealed class MainForm : Dialog
         // Counts; if a list came back empty, say why right there rather than only in the tooltip.
         static string Part(ListSource.Result r, string noun) =>
             r.Items.Count > 0 ? Count(r.Items.Count, noun)
-            : r.Rejected.Count > 0 ? $"0 {noun}s (all {r.Rejected.Count} entries broke the rules; hover for details)"
+            : r.Rejected.Count > 0 ? $"0 {noun}s (all {r.Rejected.Count} entries broke the rules; press ? for details)"
             : $"0 {noun}s ({r.Status})";
         listsLabel.Text = $"{Part(tags, "tag")}, {Part(jobs, "job number")}";
 
         var details = $"Tags: {tags.Status}\nJob numbers: {jobs.Status}";
         var rejected = tags.Rejected.Concat(jobs.Rejected).ToList();
         if (rejected.Count > 0)
-            details += "\n\nIgnored: tags may only use a–z, 0–9 and _ (up to 40 characters); job numbers must be exactly 6 digits:\n"
+            details += "\n\nIgnored: tags may only use a–z, 0–9 and _ (up to 40 characters); job numbers must be exactly 6 digits; " +
+                "categories and show names may use letters, digits, spaces and common punctuation:\n"
                 + string.Join("\n", rejected.Take(20));
-        listsLabel.ToolTip = details;
-        refreshButton.ToolTip = details;
+        listDetails = details;
 
         foreach (var e in entries)
             e.Parsed = TaggedName.Parse(e.Name, vocab);
 
         suppressEvents++;
         var text = jobCombo.Text;
-        jobCombo.DataStore = new[] { RemoveJobItem }.Concat(vocab.Jobs).ToList();
+        // Sorted by what's shown, so shows are listed alphabetically by name.
+        jobCombo.DataStore = new[] { RemoveJobItem }
+            .Concat(vocab.Jobs.Select(JobChoice).Order(StringComparer.CurrentCultureIgnoreCase)).ToList();
         jobCombo.Text = text;
         suppressEvents--;
 
@@ -1058,7 +1167,7 @@ public sealed class MainForm : Dialog
     }
 
     private void SetLastOperation(string text) =>
-        lastOpLabel.Text = $"{DateTime.Now.ToString("t", CultureInfo.CurrentCulture)} – {text}";
+        lastOpLabel.Text = Literal($"{DateTime.Now.ToString("t", CultureInfo.CurrentCulture)} – {text}");
 
     /// <summary>Plain-English reasons for the common ways a rename fails.</summary>
     private static string Explain(Exception ex) => ex switch

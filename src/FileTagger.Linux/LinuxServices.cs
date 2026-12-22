@@ -14,6 +14,16 @@ internal sealed class LinuxServices : PlatformServices
     private const string UriList = "text/uri-list";
 
     /// <summary>
+    /// GTK's standard style class for a dialog's main action. Themes draw it in their accent colour
+    /// (Breeze, Adwaita and most others); a theme without it just shows a normal button.
+    /// </summary>
+    public override void MarkMainAction(Button main, Button other)
+    {
+        ((Gtk.Widget)other.ControlObject).StyleContext.RemoveClass("suggested-action");
+        ((Gtk.Widget)main.ControlObject).StyleContext.AddClass("suggested-action");
+    }
+
+    /// <summary>
     /// Accepts dropped files using GTK's own drop support instead of Eto's.
     ///
     /// Eto's GTK layer asks the dragging program for its data in every format it offers, and only

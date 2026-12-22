@@ -29,10 +29,10 @@ public static class ListSource
     };
 
     /// <summary>What a load produced: the usable entries, the ignored ones, and a status line for the UI.</summary>
-    public sealed record Result(IReadOnlyList<string> Items, IReadOnlyList<string> Rejected, string Status);
+    public sealed record Result(IReadOnlyList<ListEntry> Items, IReadOnlyList<string> Rejected, string Status);
 
     private static string Name(ListKind kind) => kind == ListKind.Tags ? "tags" : "jobs";
-    private static string CachePath(ListKind kind) => Path.Combine(AppSettings.Dir, $"{Name(kind)}-cache.txt");
+    private static string CachePath(ListKind kind) => Path.Combine(AppSettings.Dir, $"{Name(kind)}-cache.csv");
 
     /// <summary>Loads the last good downloaded copy, which lets the program work offline.</summary>
     public static Result LoadCached(ListKind kind)

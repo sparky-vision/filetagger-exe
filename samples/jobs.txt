@@ -1,7 +1,0 @@
-# Sample job numbers: exactly six digits, one per line
-100928
-100943
-100953
-100941
-100917
-100937

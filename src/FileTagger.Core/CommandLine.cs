@@ -49,6 +49,7 @@ public static partial class CommandLine
         string? jobNumber = null;
         var notApproved = new List<string>();
         var unknownCommands = new List<string>();
+        var showNames = new List<string>();
         var jobs = new List<string>();
 
         foreach (var w in Words(line))
@@ -85,7 +86,12 @@ public static partial class CommandLine
                 tagOps.Add((t, true));
                 continue;
             }
-            if (!inProgress)
+            if (inProgress)
+                continue;
+            // A show name typed instead of its job number: Tab swaps it for the number.
+            if (vocab.FindJobsByName(t).Count > 0)
+                showNames.Add(t);
+            else
                 notApproved.Add(t);
         }
 
@@ -100,6 +106,7 @@ public static partial class CommandLine
         }
 
         var problems = new List<string>();
+        if (showNames.Count > 0) problems.Add($"Show name: {string.Join(", ", showNames.Distinct())} (put the caret after it and press Tab for its job number)");
         if (notApproved.Count > 0) problems.Add("Not approved: " + string.Join(", ", notApproved.Distinct()));
         if (unknownCommands.Count > 0) problems.Add($"Unknown: {string.Join(", ", unknownCommands.Distinct())} (use {DateWord}, -{DateWord} or -{JobWord})");
         if (jobs.Count > 1) problems.Add("Only one job number per file: " + string.Join(", ", jobs));

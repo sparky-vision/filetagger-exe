@@ -67,7 +67,6 @@ public sealed class EtoFileListView : IFileListView
         grid = new GridView
         {
             AllowMultipleSelection = true,
-            ToolTip = "Untick a file to leave it out. You can also drag files here.",
         };
 
         // Column 0: the Include tick box. The setter runs when the user clicks it.

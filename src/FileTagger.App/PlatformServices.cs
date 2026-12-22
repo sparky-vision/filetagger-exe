@@ -18,6 +18,13 @@ public class PlatformServices
     public virtual IFileListView CreateFileList() => new EtoFileListView(this);
 
     /// <summary>
+    /// Gives <paramref name="main"/> the platform's own look for "the main action" and takes it off
+    /// <paramref name="other"/>. On Windows and macOS the default button (Dialog.DefaultButton)
+    /// already gets it, so the default does nothing; Linux overrides it (LinuxServices).
+    /// </summary>
+    public virtual void MarkMainAction(Button main, Button other) { }
+
+    /// <summary>
     /// Makes <paramref name="target"/> accept files dragged in from the file manager, calling
     /// <paramref name="onFiles"/> with their local paths. The default uses Eto's drag-and-drop events;
     /// Linux replaces it (see FileTagger.Linux/LinuxServices.cs).

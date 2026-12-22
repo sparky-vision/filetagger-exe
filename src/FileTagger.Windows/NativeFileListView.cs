@@ -36,7 +36,6 @@ internal sealed class NativeFileListView : IFileListView
     {
         list.Columns.Add("Original");
         list.Columns.Add("Renamed");
-        new Swf.ToolTip().SetToolTip(list, "Untick a file to leave it out. You can also drag files here.");
 
         list.ItemChecked += (_, e) =>
         {

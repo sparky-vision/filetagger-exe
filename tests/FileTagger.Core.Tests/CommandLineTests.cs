@@ -14,6 +14,16 @@ public class CommandLineTests
         jobs: ["900636", "900641"]);
 
     [Fact]
+    public void ShowNameTypedInsteadOfNumber_SaysToPressTab()
+    {
+        var v = new Vocabulary([new ListEntry("render")], [new ListEntry("900636", "Spring Gala")]);
+        var r = CommandLine.Parse("render spring", v);
+        Assert.False(r.IsValid);
+        Assert.Contains(r.Problems, p => p.StartsWith("Show name: spring") && p.Contains("Tab"));
+        Assert.DoesNotContain(r.Problems, p => p.StartsWith("Not approved"));
+    }
+
+    [Fact]
     public void BareWordAdds_DashRemoves()
     {
         var r = CommandLine.Parse("render final -draft", Vocab);
