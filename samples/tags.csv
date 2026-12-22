@@ -1,0 +1,12 @@
+tag,category
+load_in,ops
+floor_plan,ops
+stage,ops
+lighting,ops
+audio,ops
+video,ops
+render,graphics
+photo,graphics
+draft,client status
+final,client status
+client_approved,client status
