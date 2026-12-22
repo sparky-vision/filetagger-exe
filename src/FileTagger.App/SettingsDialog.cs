@@ -45,14 +45,14 @@ public sealed class SettingsDialog : Dialog<bool>
             {
                 new TableRow(new Label { Text = "Approved &tags list address:", VerticalAlignment = VerticalAlignment.Center }, tagsUrl),
                 new TableRow(new Label { Text = "&Job numbers list address:", VerticalAlignment = VerticalAlignment.Center }, jobsUrl),
-                new TableRow(null, new Label
+                new TableRow(new TableCell(null, scaleWidth: false), new Label
                 {
                     Text = "Each list is a plain text file at a public https:// address, one entry per line.\n" +
                            "Tags: a–z, 0–9 and _ only. Job numbers: exactly six digits.",
                     Wrap = WrapMode.Word,
                 }),
                 // Buttons in the platform's usual order: OK first on the right on Windows/Linux.
-                new TableRow(null, new StackLayout
+                new TableRow(new TableCell(null, scaleWidth: false), new StackLayout
                 {
                     Orientation = Orientation.Horizontal,
                     Spacing = 6,

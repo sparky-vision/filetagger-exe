@@ -14,7 +14,7 @@ namespace FileTagger;
 /// </summary>
 public class PlatformServices
 {
-    /// <summary>Creates the file list (Original | Renamed | Notes). The default uses Eto's GridView.</summary>
+    /// <summary>Creates the file list (Original | Renamed). The default uses Eto's GridView.</summary>
     public virtual IFileListView CreateFileList() => new EtoFileListView(this);
 
     /// <summary>

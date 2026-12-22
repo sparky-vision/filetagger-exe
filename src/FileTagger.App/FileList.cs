@@ -13,8 +13,8 @@ public sealed class FileRow
     /// <summary>Ticked = this file takes part in the change. Users can untick a file to leave it out.</summary>
     public bool Include { get; set; } = true;
     public string Original { get; set; } = "";
+    /// <summary>The new name, or a note in brackets when the file won't be renamed.</summary>
     public string Renamed { get; set; } = "";
-    public string Notes { get; set; } = "";
     /// <summary>The main window's own object for this file.</summary>
     public object? Tag { get; set; }
 }
@@ -82,9 +82,8 @@ public sealed class EtoFileListView : IFileListView
                     (r, v) => { r.Include = v ?? false; IncludeChanged?.Invoke(this, EventArgs.Empty); }),
             },
         });
-        AddTextColumn("Original", r => r.Original, 380);
-        AddTextColumn("Renamed", r => r.Renamed, 380);
-        AddTextColumn("Notes", r => r.Notes, 260);
+        AddTextColumn("Original", r => r.Original, 420);
+        AddTextColumn("Renamed", r => r.Renamed, 420);
 
         // Accept files dragged in from the file manager (see dropTarget for why it isn't the grid).
         dropTarget = new Panel { Content = grid };

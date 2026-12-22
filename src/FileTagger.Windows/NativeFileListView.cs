@@ -36,7 +36,6 @@ internal sealed class NativeFileListView : IFileListView
     {
         list.Columns.Add("Original");
         list.Columns.Add("Renamed");
-        list.Columns.Add("Notes");
         new Swf.ToolTip().SetToolTip(list, "Untick a file to leave it out. You can also drag files here.");
 
         list.ItemChecked += (_, e) =>
@@ -69,7 +68,7 @@ internal sealed class NativeFileListView : IFileListView
         list.BeginUpdate();
         list.Items.Clear();
         foreach (var r in rows)
-            list.Items.Add(new Swf.ListViewItem([r.Original, r.Renamed, r.Notes]) { Checked = r.Include, Tag = r });
+            list.Items.Add(new Swf.ListViewItem([r.Original, r.Renamed]) { Checked = r.Include, Tag = r });
         list.EndUpdate();
         suppress--;
     }
@@ -82,18 +81,16 @@ internal sealed class NativeFileListView : IFileListView
             var r = (FileRow)item.Tag!;
             item.SubItems[0].Text = r.Original;
             item.SubItems[1].Text = r.Renamed;
-            item.SubItems[2].Text = r.Notes;
         }
         list.EndUpdate();
     }
 
-    /// <summary>Original and Renamed share most of the width; Notes takes the rest.</summary>
+    /// <summary>Original and Renamed share the width equally.</summary>
     private void SizeColumns()
     {
         int w = list.ClientSize.Width - Swf.SystemInformation.VerticalScrollBarWidth;
         if (w <= 0) return;
-        list.Columns[0].Width = (int)(w * 0.38);
-        list.Columns[1].Width = (int)(w * 0.38);
-        list.Columns[2].Width = w - list.Columns[0].Width - list.Columns[1].Width;
+        list.Columns[0].Width = w / 2;
+        list.Columns[1].Width = w - list.Columns[0].Width;
     }
 }

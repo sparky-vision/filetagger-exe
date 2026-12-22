@@ -16,7 +16,7 @@ namespace FileTagger;
 /// Layout (top to bottom, which is also the Tab order, following the usual order of work):
 ///   1. Command line, for people who'd rather type, with a hint line under it saying what Enter does next.
 ///   2. Left: tag toggle buttons, job number, date, then Preview and Commit.
-///      Right: the files (Include | Original | Renamed | Notes), and file and list buttons.
+///      Right: the files (Include | Original | Renamed), and file and list buttons.
 ///   3. "Last operation" box, Undo, Close.
 ///
 /// Single source of truth: the text in the command line IS the pending change. Clicking a tag
@@ -43,7 +43,7 @@ public sealed class MainForm : Dialog
         public string NewName { get; set; } = "";
         /// <summary>Why this file can't be renamed (e.g. the new name is taken). Null if fine.</summary>
         public string? Problem { get; set; }
-        /// <summary>What happened to this file in the last Commit or Undo, shown in Notes.</summary>
+        /// <summary>What happened to this file in the last Commit or Undo, shown in the Renamed column.</summary>
         public string? Result { get; set; }
         public FileRow Row { get; } = new();
         public bool Included => Row.Include;
@@ -99,8 +99,11 @@ public sealed class MainForm : Dialog
 
     private readonly TextBox commandBox = new();
     private readonly Label hintLabel = new() { Wrap = WrapMode.Word };
-    private readonly PixelLayout tagLayout = new();
-    private readonly Scrollable tagScroll = new() { Border = BorderType.None };
+    /// <summary>The tag buttons, as a column of rows; LayoutTagButtons decides which button goes in which row.</summary>
+    private readonly StackLayout tagRows = new() { Orientation = Orientation.Vertical, Spacing = 4 };
+    private readonly Scrollable tagScroll = new() { Border = BorderType.None, ExpandContentHeight = false };
+    /// <summary>The row breaks last used, so the rows are only rebuilt when they would change.</summary>
+    private string tagRowsSignature = "";
     private readonly List<ToggleButton> tagButtons = [];
     private readonly Label flaggedHeading = new() { Text = "Not approved, found on these files:" };
     private readonly ComboBox jobCombo = new() { AutoComplete = true };
@@ -150,7 +153,7 @@ public sealed class MainForm : Dialog
         commandBox.Font = Fonts.Monospace(SystemFonts.Default().Size + 2);
         commandBox.ToolTip = SyntaxHelp;
         hintLabel.ToolTip = SyntaxHelp;
-        tagScroll.Content = tagLayout;
+        tagScroll.Content = tagRows;
         tagScroll.ToolTip =
             "Click a tag to add it to all files; click again to remove it from all; once more to leave it as is.\n" +
             "Arrow keys move between tags, Space clicks.";
@@ -172,7 +175,8 @@ public sealed class MainForm : Dialog
                 new TableRow(
                     new Label { Text = ">", Font = commandBox.Font, VerticalAlignment = VerticalAlignment.Center },
                     new TableCell(commandBox, scaleWidth: true)),
-                new TableRow(null, hintLabel),
+                // An empty cell under the ">" (a bare null would stretch and push the box to the right).
+                new TableRow(new TableCell(null, scaleWidth: false), hintLabel),
             },
         };
 
@@ -182,9 +186,12 @@ public sealed class MainForm : Dialog
             Spacing = new Size(6, 6),
             Rows =
             {
-                new TableRow(new GroupBox { Text = "Tags", Content = tagScroll }) { ScaleHeight = true },
-                new GroupBox { Text = "Job number", Content = jobCombo },
-                new GroupBox { Text = "Date", Content = dateDrop },
+                new Label { Text = "Tags" },
+                new TableRow(tagScroll) { ScaleHeight = true },
+                new Label { Text = "Job number" },
+                jobCombo,
+                new Label { Text = "Date" },
+                dateDrop,
                 new StackLayout
                 {
                     Orientation = Orientation.Horizontal,
@@ -205,31 +212,20 @@ public sealed class MainForm : Dialog
                 {
                     Orientation = Orientation.Horizontal,
                     Spacing = 6,
-                    Items =
-                    {
-                        addFilesButton, removeFilesButton, clearButton,
-                        new StackLayoutItem(null, expand: true),
-                        listsLabel, refreshButton, settingsButton,
-                    },
+                    Items = { addFilesButton, removeFilesButton, clearButton, refreshButton, settingsButton },
                 },
+                listsLabel,
             },
         };
 
-        // 3. Bottom row
+        // 3. Bottom row: Undo on the left beside what it would undo; Close at the far right.
         var bottom = new TableLayout
         {
-            Spacing = new Size(6, 6),
+            Spacing = new Size(6, 2),
             Rows =
             {
-                new TableRow(
-                    new TableCell(new GroupBox { Text = "Last operation", Content = lastOpLabel }, scaleWidth: true),
-                    new StackLayout
-                    {
-                        Orientation = Orientation.Horizontal,
-                        VerticalContentAlignment = VerticalAlignment.Bottom,
-                        Spacing = 6,
-                        Items = { undoButton, closeButton },
-                    }),
+                new TableRow(new Label { Text = "Last operation" }),
+                new TableRow(undoButton, new TableCell(lastOpLabel, scaleWidth: true), closeButton),
             },
         };
 
@@ -440,22 +436,24 @@ public sealed class MainForm : Dialog
         var focusedTag = tagButtons.FirstOrDefault(b => b.HasFocus)?.Tag as string;
         var rovingTag = tagButtons.FirstOrDefault(b => b.TabStop)?.Tag as string;
 
-        foreach (var b in tagButtons) { tagLayout.Remove(b); b.Dispose(); }
+        ClearTagRows();
+        foreach (var b in tagButtons) b.Dispose();
         tagButtons.Clear();
-        if (flaggedHeading.Parent is not null) tagLayout.Remove(flaggedHeading);
+        hasFlagged = flagged.Count > 0;
 
         foreach (var tag in approved) AddTagButton(tag);
-        if (flagged.Count > 0)
-        {
-            tagLayout.Add(flaggedHeading, 0, 0);
-            foreach (var tag in flagged) AddTagButton(tag);
-        }
+        foreach (var tag in flagged) AddTagButton(tag);
 
         // One tab stop for the whole set ("roving"), so Tab doesn't have to walk through every tag.
         var keep = tagButtons.FirstOrDefault(b => (string)b.Tag == rovingTag) ?? tagButtons.FirstOrDefault();
         foreach (var b in tagButtons) b.TabStop = b == keep;
+
+        LayoutTagButtons();
         tagButtons.FirstOrDefault(b => (string)b.Tag == focusedTag)?.Focus();
     }
+
+    /// <summary>True when some files carry tags that aren't on the approved list (shown under a heading).</summary>
+    private bool hasFlagged;
 
     private void AddTagButton(string tag)
     {
@@ -465,7 +463,6 @@ public sealed class MainForm : Dialog
         b.GotFocus += (_, _) => { foreach (var o in tagButtons) o.TabStop = o == b; };
         b.KeyDown += (_, e) => OnTagKeyDown(b, e);
         tagButtons.Add(b);
-        tagLayout.Add(b, 0, 0);
     }
 
     /// <summary>Arrow keys move between tag buttons, since only one of them is a Tab stop.</summary>
@@ -478,38 +475,70 @@ public sealed class MainForm : Dialog
         e.Handled = true;
     }
 
+    /// <summary>Takes every button and the heading out of their rows, so they can be placed again.</summary>
+    private void ClearTagRows()
+    {
+        foreach (var row in tagRows.Items.Select(i => i.Control).OfType<StackLayout>())
+            row.Items.Clear();
+        tagRows.Items.Clear();
+        tagRowsSignature = "";
+    }
+
     /// <summary>
-    /// Arranges the buttons left to right, wrapping to new rows to fit the width (Eto has no
-    /// built-in wrapping panel). The not-approved group starts on its own row under its heading.
+    /// Arranges the buttons left to right in rows that fit the available width (Eto has no
+    /// wrapping panel, so this works out the row breaks itself). The not-approved tags start a new
+    /// row under their own heading. Runs again whenever the tag area changes width.
     /// </summary>
     private void LayoutTagButtons()
     {
         const int gap = 4;
-        int avail = Math.Max(120, tagScroll.Width - 24);
-        int x = 0, y = 0, rowHeight = 0;
+        // Width available inside the scrolling area, leaving room for a vertical scroll bar.
+        int avail = tagScroll.Width > 0 ? tagScroll.Width - 24 : 320;
+        avail = Math.Max(avail, 100);
 
-        void NewRow() { x = 0; y += rowHeight + gap; rowHeight = 0; }
-
-        var items = new List<Control>();
+        // Work out the rows: each is a list of buttons; null marks where the heading goes.
+        var rows = new List<List<ToggleButton>?>();
+        List<ToggleButton>? row = null;
+        int x = 0;
+        bool headingPlaced = false;
         foreach (var b in tagButtons)
         {
-            if (flaggedHeading.Parent is not null && !vocab.IsTag((string)b.Tag) && !items.Contains(flaggedHeading))
-                items.Add(flaggedHeading);
-            items.Add(b);
-        }
-
-        foreach (var c in items)
-        {
-            var size = c.GetPreferredSize();
-            int w = (int)Math.Ceiling(size.Width), h = (int)Math.Ceiling(size.Height);
-            if (c == flaggedHeading && (x > 0 || y > 0)) { NewRow(); y += gap; }
-            else if (x > 0 && x + w > avail) NewRow();
-
-            tagLayout.Move(c, x, y);
+            if (hasFlagged && !headingPlaced && !vocab.IsTag((string)b.Tag))
+            {
+                rows.Add(null);          // the heading row
+                row = null;
+                headingPlaced = true;
+            }
+            int w = (int)Math.Ceiling(b.GetPreferredSize().Width);
+            if (row is null || (row.Count > 0 && x + w > avail))
+            {
+                row = [];
+                rows.Add(row);
+                x = 0;
+            }
+            row.Add(b);
             x += w + gap;
-            rowHeight = Math.Max(rowHeight, h);
-            if (c == flaggedHeading) NewRow();
         }
+
+        // Rebuild only if the breaks changed, so resizing doesn't keep re-creating the rows.
+        var signature = string.Join("|", rows.Select(r => r is null ? "#" : string.Join(",", r.Select(b => b.Tag))));
+        if (signature == tagRowsSignature) return;
+
+        var focused = tagButtons.FirstOrDefault(b => b.HasFocus);
+        ClearTagRows();
+        foreach (var r in rows)
+        {
+            tagRows.Items.Add(r is null
+                ? flaggedHeading
+                : new StackLayout { Orientation = Orientation.Horizontal, Spacing = gap, Items = { } });
+            if (r is not null)
+            {
+                var line = (StackLayout)tagRows.Items[^1].Control;
+                foreach (var b in r) line.Items.Add(b);
+            }
+        }
+        tagRowsSignature = signature;
+        focused?.Focus();
     }
 
     /// <summary>
@@ -868,7 +897,7 @@ public sealed class MainForm : Dialog
 
     // ================================================================ preview
 
-    /// <summary>Works out every file's new name and fills in the Renamed and Notes columns.</summary>
+    /// <summary>Works out every file's new name and fills in the Renamed column.</summary>
     private void UpdatePreview()
     {
         var edit = current.Edit;
@@ -898,42 +927,30 @@ public sealed class MainForm : Dialog
         foreach (var e in entries)
         {
             e.Row.Original = e.Name;
-            e.Row.Renamed = e.NewName != e.Name ? e.NewName : "";
-            e.Row.Notes = NotesFor(e);
+            e.Row.Renamed = RenamedText(e);
         }
         fileList.RefreshRows();
     }
 
-    private string NotesFor(FileEntry e)
+    /// <summary>
+    /// What the Renamed column shows: the new name, or a note in brackets saying why there isn't one
+    /// (left out, can't be renamed, or the outcome of the last Commit/Undo). Not-approved tags are
+    /// listed in the tag area instead.
+    /// </summary>
+    private static string RenamedText(FileEntry e)
     {
-        var notes = new List<string>();
-        if (!e.Included)
-            notes.Add("Left out");
-        else if (e.Problem is not null)
-            notes.Add("Won't rename: " + e.Problem);
-        else if (e.NewName == e.Name && e.Result is not null)
-            notes.Add(e.Result);
-
-        // Flags describe the name the file will end up with.
-        var shown = e.Changes ? TaggedName.Parse(e.NewName, vocab) : e.Parsed;
-        foreach (var group in shown.Flagged.GroupBy(t => t.Flag))
-        {
-            var label = group.Key switch
-            {
-                TaggedName.FlagExtraDate => "Extra date",
-                TaggedName.FlagExtraJob => "Extra job number",
-                _ => "Not approved",
-            };
-            notes.Add($"{label}: {string.Join(", ", group.Select(t => t.Text))}");
-        }
-        return string.Join(" · ", notes);
+        if (!e.Included) return "(left out)";
+        if (e.Problem is not null) return $"(won't rename: {e.Problem})";
+        if (e.NewName != e.Name) return e.NewName;
+        if (e.Result is not null) return $"({e.Result.ToLowerInvariant()})";
+        return "";
     }
 
     // ================================================================ commit / undo
 
     /// <summary>
     /// Renames the files. Each file is renamed within its own folder and never over an existing
-    /// file; failures are reported per file in Notes and the rest carry on.
+    /// file; failures are reported per file in the Renamed column and the rest carry on.
     /// </summary>
     private void Commit()
     {
@@ -986,7 +1003,7 @@ public sealed class MainForm : Dialog
 
         int notDone = failed + blocked.Count;
         var summary = $"{full.Edit.Describe()}. Renamed {Count(batch.Count, "file")}";
-        if (notDone > 0) summary += $"; {notDone} not renamed (see Notes)";
+        if (notDone > 0) summary += $"; {notDone} not renamed (see the Renamed column)";
         SetLastOperation(summary + ".");
 
         RememberCommand(commandBox.Text);
@@ -1029,7 +1046,7 @@ public sealed class MainForm : Dialog
         }
 
         var summary = $"Undo: put back {Count(restored, "file name")}";
-        if (failed > 0) summary += $"; {failed} couldn't be put back (see Notes)";
+        if (failed > 0) summary += $"; {failed} couldn't be put back (see the Renamed column)";
         SetLastOperation(summary + ".");
         lastBatch = [];
         undoButton.Enabled = false;
