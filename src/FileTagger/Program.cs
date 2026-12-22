@@ -6,6 +6,9 @@ internal static class Program
     private static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        // The user's own dialog font (Segoe UI 9pt on a default Windows 10/11 setup), never a hard-coded one.
+        if (SystemFonts.MessageBoxFont is { } systemFont)
+            Application.SetDefaultFont(systemFont);
 
         if (args.Length > 0)
         {

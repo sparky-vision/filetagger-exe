@@ -10,17 +10,21 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>FileTagger</AssemblyName>
     <RootNamespace>FileTagger</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Product>FileTagger</Product>
     <Company>Media Loft</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Used by ApplicationConfiguration.Initialize(). -->
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationVisualStyles>true</ApplicationVisualStyles>
-    <ApplicationDefaultFont>Segoe UI, 9pt</ApplicationDefaultFont>
     <!-- LibraryImport string marshalling -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Use Windows' own locale data (NLS) rather than ICU: matches Explorer, and runs under Wine. -->
+    <RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\FileTagger.Core\FileTagger.Core.csproj" />

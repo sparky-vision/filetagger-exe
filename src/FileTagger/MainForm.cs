@@ -120,7 +120,7 @@ internal sealed class MainForm : Form
         closeButton.DialogResult = DialogResult.Cancel;
         try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch (Exception) { }
 
-        var mono = new Font("Consolas", 11F);
+        var mono = MonospaceFont();
         commandBox.Font = mono;
         prompt.Font = mono;
 
@@ -244,6 +244,16 @@ internal sealed class MainForm : Form
             toolTip.SetToolTip(undoButton, "Put back the names from the last Commit.");
             return r;
         }
+    }
+
+    /// <summary>Consolas if installed (every Windows since Vista), otherwise the system's monospace font.</summary>
+    private Font MonospaceFont()
+    {
+        float size = Font.SizeInPoints + 2;
+        using var installed = new System.Drawing.Text.InstalledFontCollection();
+        return installed.Families.Any(f => f.Name == "Consolas")
+            ? new Font("Consolas", size)
+            : new Font(FontFamily.GenericMonospace, size);
     }
 
     private void WireEvents()
